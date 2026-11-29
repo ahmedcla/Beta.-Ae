@@ -11,7 +11,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find and unzip the project
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Find the project and build it
         run: |
           ZIP=$(find . -maxdepth 4 -iname '*.zip' -not -path './.git/*' | sort -V | tail -n 1)
           if [ -n "$ZIP" ]; then
@@ -20,28 +26,18 @@ jobs:
             unzip -q -o "$ZIP" -d _project
             GRADLEW=$(find _project -name gradlew -print -quit)
           else
-            echo "No zip found, using repo files"
             GRADLEW=$(find . -maxdepth 3 -name gradlew -not -path './.git/*' -print -quit)
           fi
           if [ -z "$GRADLEW" ]; then
-            echo "::error::No project found (no gradlew)"
+            echo "::error::No project found"
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
+          cd "$(dirname "$GRADLEW")"
+          sed -i 's/gradle-9.5.1/gradle-9.7.0/g' gradle/wrapper/gradle-wrapper.properties
+          chmod +x ./gradlew
+          ./gradlew build --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
+          rm -f "$GITHUB_WORKSPACE"/out/*-sources.jar
 
-      - name: Set up Java 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - name: Update Gradle wrapper version
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: sed -i 's/gradle-9.5.1/gradle-9.7.0/g' gradle/wrapper/gradle-wrapper.properties
-
-      - name: Make gradlew executable
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: chmod +x ./gradlew
-
-      - name: Build
-        working-directory: ${{ env.PROJECT_DIR }}
+      - name: Upload the mod jar
