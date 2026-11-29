@@ -45,12 +45,3 @@ jobs:
 
       - name: Build
         working-directory: ${{ env.PROJECT_DIR }}
-        run: ./gradlew build --no-daemon
-
-      - name: Upload the mod jar
-        uses: actions/upload-artifact@v4
-        with:
-          name: elementalarsenal-jar
-          path: |
-            ${{ env.PROJECT_DIR }}/build/libs/*.jar
-            !${{ env.PROJECT_DIR }}/build/libs/*-sources.jar
