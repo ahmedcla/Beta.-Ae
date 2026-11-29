@@ -13,25 +13,21 @@ jobs:
 
       - name: Find and unzip the project
         run: |
-          ZIP=$(find . -maxdepth 4 -iname '*.zip' -not -path './project/*' -not -path './.git/*' | sort -V | tail -n 1)
+          ZIP=$(find . -maxdepth 4 -iname '*.zip' -not -path './.git/*' | sort -V | tail -n 1)
           if [ -n "$ZIP" ]; then
-            echo "Building from zip: $ZIP"
-            mkdir -p project
-            unzip -q -o "$ZIP" -d project
-            SEARCH=project
+            echo "Using $ZIP"
+            mkdir -p _project
+            unzip -q -o "$ZIP" -d _project
+            GRADLEW=$(find _project -name gradlew -print -quit)
           else
-            echo "No zip found, looking for the project files in the repo itself"
-            SEARCH=.
+            echo "No zip found, using repo files"
+            GRADLEW=$(find . -maxdepth 3 -name gradlew -not -path './.git/*' -print -quit)
           fi
-          DIR=$(find "$SEARCH" -name gradlew -not -path './.git/*' -printf '%h\n' | head -n 1)
-          if [ -z "$DIR" ]; then
-            echo "ERROR: no project found. Upload the elemental-arsenal zip to the repo."
+          if [ -z "$GRADLEW" ]; then
+            echo "::error::No project found (no gradlew)"
             exit 1
           fi
-          echo "PROJECT_DIR=$GITHUB_WORKSPACE/$DIR" >> "$GITHUB_ENV"
-
-      - name: Update Gradle version
-        run: sed -i 's/gradle-9.5.1-bin/gradle-9.7.0-bin/' "$PROJECT_DIR/gradle/wrapper/gradle-wrapper.properties"
+          echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
 
       - name: Set up Java 25
         uses: actions/setup-java@v4
@@ -39,11 +35,17 @@ jobs:
           distribution: temurin
           java-version: 25
 
+      - name: Update Gradle wrapper version
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: sed -i 's/gradle-9.5.1/gradle-9.7.0/g' gradle/wrapper/gradle-wrapper.properties
+
+      - name: Make gradlew executable
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: chmod +x ./gradlew
+
       - name: Build
         working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          chmod +x ./gradlew
-          ./gradlew build --no-daemon
+        run: ./gradlew build --no-daemon
 
       - name: Upload the mod jar
         uses: actions/upload-artifact@v4
