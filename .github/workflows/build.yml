@@ -11,14 +11,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unzip the newest project zip
+      - name: Find and unzip the project
         run: |
-          ZIP=$(ls *.zip | sort -V | tail -n 1)
-          echo "Building from: $ZIP"
-          mkdir -p project
-          unzip -q -o "$ZIP" -d project
-          find project -name gradlew -printf '%h\n' | head -n 1 > project_dir.txt
-          echo "PROJECT_DIR=$GITHUB_WORKSPACE/$(cat project_dir.txt)" >> "$GITHUB_ENV"
+          ZIP=$(find . -maxdepth 4 -iname '*.zip' -not -path './project/*' -not -path './.git/*' | sort -V | tail -n 1)
+          if [ -n "$ZIP" ]; then
+            echo "Building from zip: $ZIP"
+            mkdir -p project
+            unzip -q -o "$ZIP" -d project
+            SEARCH=project
+          else
+            echo "No zip found, looking for the project files in the repo itself"
+            SEARCH=.
+          fi
+          DIR=$(find "$SEARCH" -name gradlew -not -path './.git/*' -printf '%h\n' | head -n 1)
+          if [ -z "$DIR" ]; then
+            echo "ERROR: no project found. Upload the elemental-arsenal zip to the repo."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$GITHUB_WORKSPACE/$DIR" >> "$GITHUB_ENV"
 
       - name: Update Gradle version
         run: sed -i 's/gradle-9.5.1-bin/gradle-9.7.0-bin/' "$PROJECT_DIR/gradle/wrapper/gradle-wrapper.properties"
