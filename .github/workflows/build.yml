@@ -51,12 +51,12 @@ jobs:
       - name: Save the log to the build-logs branch (so Claude can read it)
         if: always()
         run: |
-          git config user.name "build-bot"
-          git config user.email "build-bot@users.noreply.github.com"
           rm -rf /tmp/logrepo && mkdir /tmp/logrepo
           cp build.log /tmp/logrepo/build.log 2>/dev/null || echo "no log" > /tmp/logrepo/build.log
           cd /tmp/logrepo
           git init -q -b build-logs
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
           git add build.log
           git commit -q -m "build log"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-logs
