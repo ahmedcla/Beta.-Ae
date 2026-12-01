@@ -2,7 +2,12 @@ name: Build mod
 
 on:
   push:
+    branches-ignore:
+      - build-logs
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -39,7 +44,22 @@ jobs:
 
       - name: Build
         working-directory: work
-        run: ./gradlew build --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew build --no-daemon --console=plain --stacktrace 2>&1 | tee ../build.log
+
+      - name: Save the log to the build-logs branch (so Claude can read it)
+        if: always()
+        run: |
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          rm -rf /tmp/logrepo && mkdir /tmp/logrepo
+          cp build.log /tmp/logrepo/build.log 2>/dev/null || echo "no log" > /tmp/logrepo/build.log
+          cd /tmp/logrepo
+          git init -q -b build-logs
+          git add build.log
+          git commit -q -m "build log"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-logs
 
       - name: Upload the mod jar
         uses: actions/upload-artifact@v4
