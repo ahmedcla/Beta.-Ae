@@ -17,31 +17,31 @@ jobs:
           distribution: temurin
           java-version: 25
 
-      - name: Find the project and build it
+      - name: Unzip the newest zip
         run: |
-          ZIP=$(find . -maxdepth 4 -iname '*.zip' -not -path './.git/*' | sort -V | tail -n 1)
-          if [ -n "$ZIP" ]; then
-            echo "Using $ZIP"
-            mkdir -p _project
-            unzip -q -o "$ZIP" -d _project
-            GRADLEW=$(find _project -name gradlew -print -quit)
-          else
-            GRADLEW=$(find . -maxdepth 3 -name gradlew -not -path './.git/*' -print -quit)
+          set -e
+          ZIP=$(ls -t *.zip | head -n 1)
+          echo "Using: $ZIP"
+          rm -rf work && mkdir work
+          unzip -q "$ZIP" -d work
+          # if the zip has one top folder (elemental-arsenal/), go inside it
+          if [ ! -f work/build.gradle ] && [ "$(ls work | wc -l)" = "1" ]; then
+            mv work/*/* work/ 2>/dev/null || true
+            mv work/*/.[!.]* work/ 2>/dev/null || true
           fi
-          if [ -z "$GRADLEW" ]; then
-            echo "::error::No project found"
-            exit 1
-          fi
-          cd "$(dirname "$GRADLEW")"
-          sed -i 's/gradle-9.5.1/gradle-9.7.0/g' gradle/wrapper/gradle-wrapper.properties
-          chmod +x ./gradlew
-          ./gradlew build --no-daemon
-          mkdir -p "$GITHUB_WORKSPACE/out"
-          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
-          rm -f "$GITHUB_WORKSPACE"/out/*-sources.jar
+          ls work
+
+      - name: Make gradlew executable
+        run: chmod +x work/gradlew
+
+      - name: Build
+        working-directory: work
+        run: ./gradlew build --no-daemon
 
       - name: Upload the mod jar
         uses: actions/upload-artifact@v4
         with:
           name: elementalarsenal-jar
-          path: out/*.jar
+          path: |
+            work/build/libs/*.jar
+            !work/build/libs/*-sources.jar
