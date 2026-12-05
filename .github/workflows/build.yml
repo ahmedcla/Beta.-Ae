@@ -28,7 +28,8 @@ jobs:
         run: |
           set -e
           # newest zip = the one added to git most recently (file dates are all equal after a checkout)
-          ZIP=$(for f in *.zip; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | tail -n 1 | cut -d' ' -f2-)
+          ls *.zip > /dev/null 2>&1 || { echo "ERROR: no .zip file found in the repository root"; exit 1; }
+          ZIP=$(for f in *.zip; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -k1,1n -k2,2V | tail -n 1 | cut -d' ' -f2-)
           echo "Using: $ZIP"
           rm -rf work && mkdir work
           unzip -q "$ZIP" -d work
